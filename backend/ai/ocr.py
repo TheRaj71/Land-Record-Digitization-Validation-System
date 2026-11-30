@@ -20,6 +20,21 @@ MIN_READABLE_CHARS = 30
 RETRY_BACKOFFS = (2, 5)
 
 
+def _extract_page_text(page_obj: dict) -> str:
+    direct = page_obj.get("text") or page_obj.get("markdown") or ""
+    if direct:
+        return direct
+    blocks = page_obj.get("blocks")
+    if isinstance(blocks, list):
+        ordered = sorted(blocks, key=lambda b: b.get("reading_order", 0) if isinstance(b, dict) else 0)
+        return "\n".join(
+            str(b.get("text") or "").strip()
+            for b in ordered
+            if isinstance(b, dict) and b.get("text")
+        )
+    return ""
+
+
 def _extract_pages_from_sarvam_zip(zip_bytes: bytes) -> list[dict]:
     """Parse Sarvam Document AI ZIP output into per-page {page, text, avg_confidence}."""
     pages: list[dict] = []
@@ -38,10 +53,10 @@ def _extract_pages_from_sarvam_zip(zip_bytes: bytes) -> list[dict]:
             )
             if not text and isinstance(raw.get("pages"), list):
                 for p_idx, p in enumerate(raw["pages"], start=1):
-                    p_text = p.get("text") or p.get("markdown") or ""
+                    p_text = _extract_page_text(p)
                     pages.append(
                         {
-                            "page": p.get("page_number", p_idx),
+                            "page": p.get("page_number") or p.get("page_num") or p_idx,
                             "text": p_text,
                             "avg_confidence": float(p.get("confidence", 0.85)),
                         }
@@ -49,7 +64,7 @@ def _extract_pages_from_sarvam_zip(zip_bytes: bytes) -> list[dict]:
                 continue
             pages.append(
                 {
-                    "page": raw.get("page_number", idx),
+                    "page": raw.get("page_number") or raw.get("page_num") or idx,
                     "text": text,
                     "avg_confidence": float(raw.get("confidence", 0.85)),
                 }
@@ -89,7 +104,8 @@ def _run_sarvam_ocr(doc: Document, file_bytes: bytes) -> list[dict]:
     if not status_resp or status_resp.status not in ("completed", "partially_completed"):
         raise RuntimeError(f"Sarvam doc_ai job ended with status: {getattr(status_resp, 'status', 'timeout')}")
 
-    download_url = client.doc_ai.get_download_url(job_id=job.job_id)
+    dl_resp = client.doc_ai.get_download_url(job_id=job.job_id)
+    download_url = dl_resp if isinstance(dl_resp, str) else getattr(dl_resp, "url", None) or str(dl_resp)
     dl = requests.get(download_url, timeout=30)
     dl.raise_for_status()
     return _extract_pages_from_sarvam_zip(dl.content)

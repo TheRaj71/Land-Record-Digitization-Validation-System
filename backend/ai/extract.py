@@ -76,6 +76,8 @@ def normalize_area_value(raw_val) -> tuple[dict | None, bool]:
         raw_text = str(raw_val.get("raw_text") or "").strip()
         unit = str(raw_val.get("unit") or "").strip().upper()
         val = raw_val.get("value")
+        if not raw_text and not unit and val is None:
+            return None, True
         if raw_text and ("+" in raw_text or len(re.findall(r"\d+(?:\.\d+)?\s*[A-Za-z.]+", raw_text)) > 1):
             parsed, ok = normalize_area_value(raw_text)
             if ok:
@@ -193,7 +195,6 @@ def _run_sarvam_doc_extract(doc: Document, file_bytes: bytes, schema: dict, doc_
         schema=json.dumps(schema),
         language="en-IN",
         output_format="json",
-        classification=doc_type,
         mode="advanced",
     )
 
@@ -222,11 +223,22 @@ def _extract_provenance(key: str, annotations: dict, source_map: dict) -> tuple[
     page = None
     snippet = None
 
+    if isinstance(ann, list) and ann:
+        ann = ann[0]
+
     if isinstance(ann, dict):
         if ann.get("confidence") is not None:
             llm_conf = float(ann["confidence"])
+        elif any(isinstance(v, dict) and v.get("confidence") is not None for v in ann.values()):
+            confs = [float(v["confidence"]) for v in ann.values() if isinstance(v, dict) and v.get("confidence") is not None]
+            if confs:
+                llm_conf = sum(confs) / len(confs)
         if ann.get("page") is not None:
             page = int(ann["page"])
+        elif isinstance(ann.get("sources"), list) and ann["sources"]:
+            s0 = ann["sources"][0]
+            if isinstance(s0, dict) and s0.get("page_num") is not None:
+                page = int(s0["page_num"])
         if ann.get("snippet") or ann.get("source_snippet"):
             snippet = str(ann.get("snippet") or ann.get("source_snippet"))[:200]
 
@@ -235,13 +247,15 @@ def _extract_provenance(key: str, annotations: dict, source_map: dict) -> tuple[
             page = int(src["page"])
         if page is None and src.get("page_number") is not None:
             page = int(src["page_number"])
+        if page is None and src.get("page_num") is not None:
+            page = int(src["page_num"])
         if snippet is None and (src.get("snippet") or src.get("text")):
             snippet = str(src.get("snippet") or src.get("text"))[:200]
     elif isinstance(src, list) and src:
         first = src[0]
         if isinstance(first, dict):
-            if page is None and (first.get("page") is not None or first.get("page_number") is not None):
-                page = int(first.get("page") or first.get("page_number"))
+            if page is None and (first.get("page") is not None or first.get("page_number") is not None or first.get("page_num") is not None):
+                page = int(first.get("page") or first.get("page_number") or first.get("page_num"))
             if snippet is None and (first.get("snippet") or first.get("text")):
                 snippet = str(first.get("snippet") or first.get("text"))[:200]
 
@@ -249,7 +263,11 @@ def _extract_provenance(key: str, annotations: dict, source_map: dict) -> tuple[
 
 
 def _is_missing_value(val) -> bool:
-    return val is None or val == "" or val == [] or val == {}
+    if val is None or val == "" or val == [] or val == {}:
+        return True
+    if isinstance(val, dict):
+        return all(_is_missing_value(v) for v in val.values())
+    return False
 
 
 def extract_document_fields(doc: Document) -> list[ExtractedField]:

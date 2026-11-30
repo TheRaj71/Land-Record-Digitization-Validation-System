@@ -25,3 +25,11 @@ This file records choices made where `plan.md` allowed flexibility or required a
 ## 6. Complaint Box, Inter-Admin Requests & TypeSafe `jev` Triage
 - **Decision:** Add a `complaints` app (`Complaint` with predefined categories and `AdminRequest` for internal officer coordination) auto-tagged via TypeSafe AI System One (`model="jev"`) when `TYPESAFE_API_KEY` is set, with a deterministic keyword fallback when unset or unavailable.
 - **Reason:** Uses TypeSafe System One's typed `Choice` and `Score` primitives for accurate triage without breaking local/offline workflows, while storing every ticket, AI tag, confidence, and officer response in PostgreSQL.
+
+## 7. Frontend Architecture (React 19 + Vite 8 + Tailwind v4 + Clerk)
+- **Decision:** Build the frontend in `frontend/` using React 19, TypeScript, Vite 8, Tailwind CSS v4 (`@tailwindcss/vite`), `react-router-dom`, `lucide-react`, and `@clerk/react`, with Vite proxying `/api` and `/media` to Django in local development.
+- **Reason:** Keeps the monorepo structure intact, eliminates CORS friction during local development while preserving explicit `VITE_API_BASE_URL` configurability for production, and binds UI role visibility (`USER` vs `ADMIN`) directly to `/api/me/` rather than client-side heuristics.
+
+## 8. Sarvam Doc AI v1 Compatibility & Local Media Preview
+- **Decision:** Extract `dl_resp.url` and ordered `pages[].blocks[].text` from Sarvam `doc_ai.parse` output (`ai/ocr.py`); omit the unsupported `classification` parameter on `doc_ai.extract` (`ai/extract.py`) and provide explicit non-empty `properties` on all `object`/`object_list` fields in `ai/field_catalog.py`; set `X_FRAME_OPTIONS = "SAMEORIGIN"` and serve `MEDIA_URL` in `DEBUG` mode (`config/urls.py`).
+- **Reason:** Aligns with Sarvam Document AI v1 SDK schemas (`DocAiDownloadUrlResponse`, `SCHEMA_INVALID`, and `annotations[].sources[].page_num`) and enables same-origin PDF `<iframe>` previews when running with `STORAGE_BACKEND=local`.

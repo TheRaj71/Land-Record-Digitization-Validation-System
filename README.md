@@ -47,3 +47,33 @@ Modular monolith built with **Django + DRF**, **Neon PostgreSQL + Neon S3 Storag
    uv run python manage.py runserver
    ```
    Health check: `GET http://localhost:8000/api/health/` -> `{"status": "ok"}`.
+
+## Frontend Setup (Numbered Steps)
+
+1. **Enter the frontend directory:**
+   ```bash
+   cd frontend
+   ```
+
+2. **Create `.env` from `.env.example` and set your Clerk publishable key:**
+   ```bash
+   cp .env.example .env
+   ```
+   - `VITE_CLERK_PUBLISHABLE_KEY` (must match the Clerk instance configured in `backend/.env`)
+   - `VITE_API_BASE_URL=/api` (proxied to `http://localhost:8000` by Vite in development)
+
+3. **Install dependencies:**
+   ```bash
+   npm install
+   ```
+
+4. **Run TypeScript & lint checks:**
+   ```bash
+   npm run build && npm run lint
+   ```
+
+5. **Start the frontend development server:**
+   ```bash
+   npm run dev
+   ```
+   Open `http://localhost:5173`. See [frontend/README.md](frontend/README.md) for full frontend documentation, routes, and architecture.

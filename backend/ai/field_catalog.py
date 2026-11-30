@@ -768,7 +768,39 @@ def get_field_def(doc_type: str | None, key: str) -> dict | None:
     return None
 
 
+_OBJECT_PROPERTIES: dict[str, dict] = {
+    "boundaries": {
+        "north": {"type": ["string", "null"]},
+        "south": {"type": ["string", "null"]},
+        "east": {"type": ["string", "null"]},
+        "west": {"type": ["string", "null"]},
+    },
+    "adjacent_survey_numbers": {
+        "north": {"type": ["string", "null"]},
+        "south": {"type": ["string", "null"]},
+        "east": {"type": ["string", "null"]},
+        "west": {"type": ["string", "null"]},
+    },
+    "owner_shares": {
+        "name": {"type": ["string", "null"]},
+        "share_percent": {"type": ["number", "null"]},
+    },
+    "mutation_entries": {
+        "number": {"type": ["string", "null"]},
+        "date": {"type": ["string", "null"]},
+        "description": {"type": ["string", "null"]},
+    },
+    "transactions": {
+        "date": {"type": ["string", "null"]},
+        "type": {"type": ["string", "null"]},
+        "parties": {"type": ["string", "null"]},
+        "amount": {"type": ["number", "null"]},
+    },
+}
+
+
 def _json_schema_for_type(field_def: dict) -> dict:
+    key = field_def["key"]
     ftype = field_def["type"]
     desc = field_def["help_text"]
 
@@ -809,11 +841,13 @@ def _json_schema_for_type(field_def: dict) -> dict:
             },
         }
     if ftype == "object":
-        return {"type": ["object", "null"], "description": desc}
+        props = _OBJECT_PROPERTIES.get(key) or {"summary": {"type": ["string", "null"]}}
+        return {"type": ["object", "null"], "description": desc, "properties": props}
     if ftype == "object_list":
+        props = _OBJECT_PROPERTIES.get(key) or {"summary": {"type": ["string", "null"]}}
         return {
             "type": ["array", "null"],
-            "items": {"type": "object"},
+            "items": {"type": "object", "properties": props},
             "description": desc,
         }
     return {"type": ["string", "null"], "description": desc}
